@@ -103,6 +103,11 @@ function updateScanStatus(message) {
   $('#scan-status').html(message);
 }
 
+function cardDisplayName(card) {
+  let localized = jQuery.i18n.prop(card.id + '.name');
+  return (localized && localized !== card.id + '.name') ? localized : card.name;
+}
+
 function scanFrame() {
   if (scanningCard || !cameraStream || Date.now() - lastCardRecognizedAt < SCAN_COOLDOWN_MS) {
     return;
@@ -130,7 +135,7 @@ function scanFrame() {
       if (card) {
         lastCardRecognizedAt = Date.now();
         showScanSuccess();
-        updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + card.name);
+        updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + cardDisplayName(card));
         addToView(card.id);
         if (hand.size() >= hand.limit()) {
           $('#camera-modal').modal('hide');
