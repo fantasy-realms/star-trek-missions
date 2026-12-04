@@ -409,6 +409,7 @@ span.card-name {
 #camera-container {
   position: relative;
   width: 100%;
+  overflow: hidden;
 }
 
 #camera-preview {
