@@ -21,6 +21,11 @@ const languages = {
   'de': 'Deutsch'
 }
 
+const ocrLanguages = {
+  'en': 'eng',
+  'de': 'deu'
+}
+
 $(document).ready(function() {
   const lang = localStorage.getItem('language') || 'en'; 
   jQuery.i18n.properties({
@@ -66,6 +71,7 @@ let cameraStream = null;
 let scanInterval = null;
 let scanningCard = false;
 let ocrWorker = null;
+let ocrWorkerLang = null;
 
 function selectLanguage(lang) {
   localStorage.setItem('language', lang);
@@ -156,6 +162,7 @@ function stopScanning() {
   if (ocrWorker) {
     ocrWorker.terminate();
     ocrWorker = null;
+    ocrWorkerLang = null;
   }
 }
 
@@ -174,11 +181,11 @@ function positionScanFrame() {
   if (!cw || !ch) {
     return;
   }
-  let w = cw;
+  let w = cw * 0.5;
   let h = ch * 0.3;
   frame.style.width = w + 'px';
   frame.style.height = h + 'px';
-  frame.style.left = '0px';
+  frame.style.left = ((cw - w) / 2) + 'px';
   frame.style.top = ((ch - h) / 2) + 'px';
 }
 
@@ -237,12 +244,22 @@ function scanFrame() {
 }
 
 function getOcrWorker() {
-  if (ocrWorker) {
+  let ocrLang = ocrLanguages[localStorage.getItem('language') || 'en'] || 'eng';
+  if (ocrWorker && ocrWorkerLang === ocrLang) {
     return Promise.resolve(ocrWorker);
   }
-  return Tesseract.createWorker('eng').then(function(worker) {
-    ocrWorker = worker;
-    return worker;
+  if (ocrWorker) {
+    ocrWorker.terminate();
+    ocrWorker = null;
+  }
+  return Tesseract.createWorker(ocrLang).then(function(worker) {
+    return worker.setParameters({
+      tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789' -"
+    }).then(function() {
+      ocrWorker = worker;
+      ocrWorkerLang = ocrLang;
+      return worker;
+    });
   });
 }
 
