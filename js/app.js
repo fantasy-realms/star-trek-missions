@@ -148,8 +148,10 @@ function stopCamera() {
   }
 }
 
+const SCAN_INTERVAL_MS = 500;
+
 function startScanning() {
-  scanInterval = setInterval(scanFrame, 2000);
+  scanInterval = setInterval(scanFrame, SCAN_INTERVAL_MS);
   scanFrame();
 }
 
