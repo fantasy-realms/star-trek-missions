@@ -183,13 +183,10 @@ function scanFrame() {
         if (hand.size() >= hand.limit()) {
           $('#camera-modal').modal('hide');
         }
-      } else {
-        updateScanStatus(jQuery.i18n.prop('scan.notfound'));
       }
     })
     .catch(function() {
       scanningCard = false;
-      updateScanStatus(jQuery.i18n.prop('scan.notfound'));
     });
 }
 
