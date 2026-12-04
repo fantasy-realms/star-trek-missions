@@ -220,10 +220,20 @@ function scanFrame() {
   ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
   let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   let pixels = imageData.data;
+  let sum = 0;
   for (let i = 0; i < pixels.length; i += 4) {
     pixels[i] = 255 - pixels[i];
     pixels[i + 1] = 255 - pixels[i + 1];
     pixels[i + 2] = 255 - pixels[i + 2];
+    sum += 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+  }
+  let threshold = sum / (pixels.length / 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    let gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+    let v = gray >= threshold ? 255 : 0;
+    pixels[i] = v;
+    pixels[i + 1] = v;
+    pixels[i + 2] = v;
   }
   ctx.putImageData(imageData, 0, 0);
   recognizeCard(canvas.toDataURL('image/png'))
