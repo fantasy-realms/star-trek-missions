@@ -69,6 +69,7 @@ function selectLanguage(lang) {
 
 function updateLabels(lang) {
   $('#clear').html(jQuery.i18n.prop('button.reset'));
+  updateScannerLabels();
   $('#sound-label').html(jQuery.i18n.prop('button.sound'));
   $('#selected-language').html(languages[lang]);
   $('#language .dropdown-item').removeClass('active');
@@ -148,6 +149,7 @@ function updateHandView() {
   }
   $('#cardCount').text(hand.size());
   $('#cardLimit').text(hand.limit());
+  updateScanButton();
   updateUrl();
 }
 

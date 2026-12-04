@@ -405,3 +405,15 @@ li.tags span.affiliation span {
 span.card-name {
   font-style: italic;
 }
+
+#camera-preview {
+  display: block;
+  width: 100%;
+  background-color: #000;
+}
+
+#scan-status {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  text-align: center;
+}
