@@ -4,10 +4,13 @@ const ocrLanguages = {
 }
 
 const SCAN_INTERVAL_MS = 500;
+const SCAN_COOLDOWN_MS = 2000;
 
 let cameraStream = null;
 let scanInterval = null;
 let scanningCard = false;
+let lastCardRecognizedAt = 0;
+let successTimeout = null;
 let ocrWorkers = [];
 let ocrWorkersLang = null;
 
@@ -77,7 +80,23 @@ function stopScanning() {
     scanInterval = null;
   }
   scanningCard = false;
+  if (successTimeout) {
+    clearTimeout(successTimeout);
+    successTimeout = null;
+  }
+  $('#scan-success').hide();
   stopOcrWorkers();
+}
+
+function showScanSuccess() {
+  $('#scan-success').show();
+  if (successTimeout) {
+    clearTimeout(successTimeout);
+  }
+  successTimeout = setTimeout(function() {
+    $('#scan-success').hide();
+    successTimeout = null;
+  }, SCAN_COOLDOWN_MS);
 }
 
 function updateScanStatus(message) {
@@ -85,7 +104,7 @@ function updateScanStatus(message) {
 }
 
 function scanFrame() {
-  if (scanningCard || !cameraStream) {
+  if (scanningCard || !cameraStream || Date.now() - lastCardRecognizedAt < SCAN_COOLDOWN_MS) {
     return;
   }
   let video = document.getElementById('camera-preview');
@@ -109,6 +128,8 @@ function scanFrame() {
     .then(function(card) {
       scanningCard = false;
       if (card) {
+        lastCardRecognizedAt = Date.now();
+        showScanSuccess();
         updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + card.name);
         addToView(card.id);
         if (hand.size() >= hand.limit()) {
