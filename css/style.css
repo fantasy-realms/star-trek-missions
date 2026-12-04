@@ -422,7 +422,7 @@ span.card-name {
   border: 3px solid #00a99d;
   border-radius: 24px;
   background-color: rgba(0, 169, 157, 0.06);
-  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
 
@@ -444,7 +444,7 @@ span.card-name {
   width: 5rem;
   height: 5rem;
   border-radius: 50%;
-  background-color: rgba(40, 167, 69, 0.85);
+  background-color: rgba(0, 169, 157, 0.85);
   pointer-events: none;
 }
 
