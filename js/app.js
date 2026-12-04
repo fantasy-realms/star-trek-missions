@@ -425,6 +425,7 @@ function updateHandView() {
   }
   $('#cardCount').text(hand.size());
   $('#cardLimit').text(hand.limit());
+  $('#scan').prop('disabled', hand.size() >= hand.limit());
   updateUrl();
 }
 
