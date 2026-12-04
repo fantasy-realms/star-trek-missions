@@ -179,7 +179,10 @@ function scanFrame() {
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   let rawImage = canvas.toDataURL('image/png');
   let invertedImage = binarizeCanvas(canvas, true).toDataURL('image/png');
-  recognizeCard(rawImage, invertedImage)
+  let stretched = stretchCanvas(canvas, 1.5);
+  let stretchedRawImage = stretched.toDataURL('image/png');
+  let stretchedInvertedImage = binarizeCanvas(stretched, true).toDataURL('image/png');
+  recognizeCard([rawImage, invertedImage, stretchedRawImage, stretchedInvertedImage])
     .then(function(card) {
       scanningCard = false;
       if (card) {
@@ -202,7 +205,9 @@ function getOcrWorkers() {
     return Promise.resolve(ocrWorkers);
   }
   return stopOcrWorkers().then(function() {
-    return Promise.all([Tesseract.createWorker(ocrLang), Tesseract.createWorker(ocrLang)]).then(function(workers) {
+    return Promise.all([0, 1, 2, 3].map(function() {
+      return Tesseract.createWorker(ocrLang);
+    })).then(function(workers) {
       return Promise.all(workers.map(function(worker) {
         return worker.setParameters({
           tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789' -"
@@ -227,19 +232,18 @@ function stopOcrWorkers() {
   })).then(function() {});
 }
 
-function recognizeCard(rawImage, invertedImage) {
+function recognizeCard(images) {
   return getOcrWorkers().then(function(workers) {
-    return Promise.all([
-      workers[0].recognize(rawImage).then(function(result) {
+    return Promise.all(images.map(function(image, ix) {
+      return workers[ix].recognize(image).then(function(result) {
         return matchCardWithScore(result.data.text);
-      }),
-      workers[1].recognize(invertedImage).then(function(result) {
-        return matchCardWithScore(result.data.text);
-      })
-    ]).then(function(matches) {
+      });
+    })).then(function(matches) {
       let best = matches[0];
-      if (matches[1].ratio > best.ratio || (matches[1].ratio === best.ratio && matches[1].matched > best.matched)) {
-        best = matches[1];
+      for (let i = 1; i < matches.length; i++) {
+        if (matches[i].ratio > best.ratio || (matches[i].ratio === best.ratio && matches[i].matched > best.matched)) {
+          best = matches[i];
+        }
       }
       return best.ratio >= 0.6 ? best.card : null;
     });
@@ -273,6 +277,15 @@ function binarizeCanvas(source, invert) {
     pixels[i + 2] = v;
   }
   ctx.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+function stretchCanvas(source, factor) {
+  let canvas = document.createElement('canvas');
+  canvas.width = Math.round(source.width * factor);
+  canvas.height = source.height;
+  let ctx = canvas.getContext('2d');
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
 
