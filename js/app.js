@@ -41,14 +41,7 @@ $(document).ready(function() {
       $('#sound-state').change(function () {
         toggleSound();
       });
-      $('#camera-preview').on('loadedmetadata', function () {
-        positionScanFrame();
-      });
-      $(window).on('resize', function () {
-        positionScanFrame();
-      });
       $('#camera-modal').on('shown.bs.modal', function () {
-        positionScanFrame();
         startScanning();
       });
       $('#camera-modal').on('hidden.bs.modal', function () {
@@ -172,54 +165,22 @@ function updateScanStatus(message) {
   $('#scan-status').html(message);
 }
 
-function positionScanFrame() {
-  let container = document.getElementById('camera-container');
-  let frame = document.getElementById('scan-frame');
-  if (!container || !frame) {
-    return;
-  }
-  let cw = container.clientWidth;
-  let ch = container.clientHeight;
-  if (!cw || !ch) {
-    return;
-  }
-  let w = cw * 0.5;
-  let h = ch * 0.3;
-  frame.style.width = w + 'px';
-  frame.style.height = h + 'px';
-  frame.style.left = ((cw - w) / 2) + 'px';
-  frame.style.top = ((ch - h) / 2) + 'px';
-}
-
 function scanFrame() {
   if (scanningCard || !cameraStream) {
     return;
   }
   let video = document.getElementById('camera-preview');
-  let frame = document.getElementById('scan-frame');
-  if (!video || video.readyState < 2 || !video.videoWidth || !frame) {
+  if (!video || video.readyState < 2 || !video.videoWidth) {
     return;
   }
   scanningCard = true;
   updateScanStatus(jQuery.i18n.prop('scan.searching'));
-  let videoRect = video.getBoundingClientRect();
-  let frameRect = frame.getBoundingClientRect();
-  let scaleX = video.videoWidth / videoRect.width;
-  let scaleY = video.videoHeight / videoRect.height;
-  let sx = Math.max(0, (frameRect.left - videoRect.left) * scaleX);
-  let sy = Math.max(0, (frameRect.top - videoRect.top) * scaleY);
-  let sw = Math.min(video.videoWidth - sx, frameRect.width * scaleX);
-  let sh = Math.min(video.videoHeight - sy, frameRect.height * scaleY);
-  if (sw <= 0 || sh <= 0) {
-    scanningCard = false;
-    return;
-  }
   let canvas = document.createElement('canvas');
-  let scale = Math.min(1, 800 / sw);
-  canvas.width = Math.round(sw * scale);
-  canvas.height = Math.round(sh * scale);
+  let scale = Math.min(1, 800 / video.videoWidth);
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
   let ctx = canvas.getContext('2d');
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
   let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   let pixels = imageData.data;
   let sum = 0;
@@ -293,15 +254,19 @@ function matchCard(text) {
   let bestMatched = 0;
   for (const id in allCards) {
     const card = allCards[id];
-    let names = [card.name];
+    let candidates = [{ value: card.name, isText: false }];
     if (typeof jQuery !== 'undefined' && jQuery.i18n) {
-      let localized = jQuery.i18n.prop(id + '.name');
-      if (localized && localized !== id + '.name') {
-        names.push(localized);
+      let localizedName = jQuery.i18n.prop(id + '.name');
+      if (localizedName && localizedName !== id + '.name') {
+        candidates.push({ value: localizedName, isText: false });
+      }
+      let localizedText = jQuery.i18n.prop(id + '.text');
+      if (localizedText && localizedText !== id + '.text') {
+        candidates.push({ value: localizedText, isText: true });
       }
     }
-    for (const name of names) {
-      let score = nameMatchScore(normalizeText(name), ocrText);
+    for (const candidate of candidates) {
+      let score = candidateScore(candidate.value, ocrText, candidate.isText);
       if (score.ratio > bestRatio || (score.ratio === bestRatio && score.matched > bestMatched)) {
         bestRatio = score.ratio;
         bestMatched = score.matched;
@@ -328,6 +293,25 @@ function nameMatchScore(name, ocrText) {
     }
   }
   return { ratio: matched / nameWords.length, matched: matched };
+}
+
+function candidateScore(value, ocrText, isText) {
+  if (isText) {
+    return textMatchScore(normalizeText(value), ocrText);
+  }
+  return nameMatchScore(normalizeText(value), ocrText);
+}
+
+function textMatchScore(text, ocrText) {
+  let all = text.split(' ').filter(function(word) { return word.length > 4; });
+  let words = all.filter(function(word, ix) { return all.indexOf(word) === ix; });
+  let matched = 0;
+  for (const word of words) {
+    if (ocrText.includes(word)) {
+      matched++;
+    }
+  }
+  return { ratio: matched >= 4 ? Math.min(1, matched / 6) : 0, matched: matched };
 }
 
 function toggleSound() {

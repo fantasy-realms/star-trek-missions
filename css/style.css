@@ -406,25 +406,11 @@ span.card-name {
   font-style: italic;
 }
 
-#camera-container {
-  position: relative;
-  width: 100%;
-}
-
 #camera-preview {
   display: block;
   width: 100%;
   background-color: #000;
   filter: invert(1);
-}
-
-#scan-frame {
-  position: absolute;
-  border: 3px solid #00a99d;
-  border-radius: 4px;
-  background-color: rgba(0, 169, 157, 0.08);
-  box-shadow: 0 0 12px rgba(0, 169, 157, 0.8), 0 0 0 9999px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
 }
 
 #scan-status {
