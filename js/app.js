@@ -36,7 +36,11 @@ $(document).ready(function() {
       $('#sound-state').change(function () {
         toggleSound();
       });
+      $('#camera-modal').on('shown.bs.modal', function () {
+        startScanning();
+      });
       $('#camera-modal').on('hidden.bs.modal', function () {
+        stopScanning();
         stopCamera();
       });
       updateLabels(lang);
@@ -52,6 +56,9 @@ let actionId = NONE;
 let selectedCard = NONE;
 let borgCubeIx = NONE;
 let cameraStream = null;
+let scanInterval = null;
+let scanningCard = false;
+let ocrWorker = null;
 
 function selectLanguage(lang) {
   localStorage.setItem('language', lang);
@@ -126,6 +133,123 @@ function stopCamera() {
   if (video) {
     video.srcObject = null;
   }
+}
+
+function startScanning() {
+  scanInterval = setInterval(scanFrame, 2000);
+  scanFrame();
+}
+
+function stopScanning() {
+  if (scanInterval) {
+    clearInterval(scanInterval);
+    scanInterval = null;
+  }
+  scanningCard = false;
+  if (ocrWorker) {
+    ocrWorker.terminate();
+    ocrWorker = null;
+  }
+}
+
+function updateScanStatus(message) {
+  $('#scan-status').html(message);
+}
+
+function scanFrame() {
+  if (scanningCard || !cameraStream) {
+    return;
+  }
+  let video = document.getElementById('camera-preview');
+  if (!video || video.readyState < 2 || !video.videoWidth) {
+    return;
+  }
+  scanningCard = true;
+  updateScanStatus(jQuery.i18n.prop('scan.searching'));
+  let canvas = document.createElement('canvas');
+  let scale = Math.min(1, 800 / video.videoWidth);
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  recognizeCard(canvas.toDataURL('image/png'))
+    .then(function(card) {
+      scanningCard = false;
+      if (card) {
+        updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + card.name);
+        $('#camera-modal').modal('hide');
+        addToView(card.id);
+      } else {
+        updateScanStatus(jQuery.i18n.prop('scan.notfound'));
+      }
+    })
+    .catch(function() {
+      scanningCard = false;
+      updateScanStatus(jQuery.i18n.prop('scan.notfound'));
+    });
+}
+
+function getOcrWorker() {
+  if (ocrWorker) {
+    return Promise.resolve(ocrWorker);
+  }
+  return Tesseract.createWorker('eng').then(function(worker) {
+    ocrWorker = worker;
+    return worker;
+  });
+}
+
+function recognizeCard(image) {
+  return getOcrWorker().then(function(worker) {
+    return worker.recognize(image).then(function(result) {
+      return matchCard(result.data.text);
+    });
+  });
+}
+
+function matchCard(text) {
+  let ocrText = normalizeText(text);
+  let allCards = {};
+  Object.assign(allCards, deck.galaxyCards, deck.missions);
+  let bestCard = null;
+  let bestRatio = 0;
+  let bestMatched = 0;
+  for (const id in allCards) {
+    const card = allCards[id];
+    let names = [card.name];
+    if (typeof jQuery !== 'undefined' && jQuery.i18n) {
+      let localized = jQuery.i18n.prop(id + '.name');
+      if (localized && localized !== id + '.name') {
+        names.push(localized);
+      }
+    }
+    for (const name of names) {
+      let score = nameMatchScore(normalizeText(name), ocrText);
+      if (score.ratio > bestRatio || (score.ratio === bestRatio && score.matched > bestMatched)) {
+        bestRatio = score.ratio;
+        bestMatched = score.matched;
+        bestCard = card;
+      }
+    }
+  }
+  return bestRatio >= 0.6 ? bestCard : null;
+}
+
+function normalizeText(text) {
+  return text.toLowerCase().replace(/[^a-z0-9'\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function nameMatchScore(name, ocrText) {
+  let nameWords = name.split(' ').filter(function(word) { return word.length > 2; });
+  if (nameWords.length === 0) {
+    return { ratio: 0, matched: 0 };
+  }
+  let matched = 0;
+  for (const word of nameWords) {
+    if (ocrText.includes(word)) {
+      matched++;
+    }
+  }
+  return { ratio: matched / nameWords.length, matched: matched };
 }
 
 function toggleSound() {
