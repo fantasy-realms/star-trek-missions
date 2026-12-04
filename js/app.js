@@ -187,8 +187,10 @@ function scanFrame() {
       scanningCard = false;
       if (card) {
         updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + card.name);
-        $('#camera-modal').modal('hide');
         addToView(card.id);
+        if (hand.size() >= hand.limit()) {
+          $('#camera-modal').modal('hide');
+        }
       } else {
         updateScanStatus(jQuery.i18n.prop('scan.notfound'));
       }
