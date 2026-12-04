@@ -235,7 +235,6 @@
           <span id="cardCount">0</span><span class="separator">/</span><span id="cardLimit">7</span>
           <span id="points">000</span>
         </div>
-        <button id="scan" type="button" class="btn btn-info mr-2" onclick="scan()">Scan</button>
         <button id="clear" type="button" class="btn btn-info" onclick="reset()">Reset</button>
       </div>
     </header>
@@ -258,6 +257,7 @@
               <label id="sound-label" class="custom-control-label" for="sound-state">Sound</label>
             </div>
           </div>
+          <button id="scan" type="button" class="btn btn-info" onclick="scan()">Scan</button>
         </div>
         <div id="cards" class="panel" role="tablist" aria-multiselectable="true"></div>
       </div>
@@ -286,7 +286,10 @@
           </button>
         </div>
         <div class="modal-body">
-          <video id="camera-preview" autoplay playsinline muted></video>
+          <div id="camera-container">
+            <video id="camera-preview" autoplay playsinline muted></video>
+            <div id="scan-success"></div>
+          </div>
           <div id="scan-status"></div>
         </div>
         <div class="modal-footer">

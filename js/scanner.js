@@ -4,10 +4,13 @@ const ocrLanguages = {
 }
 
 const SCAN_INTERVAL_MS = 500;
+const SCAN_COOLDOWN_MS = 2000;
 
 let cameraStream = null;
 let scanInterval = null;
 let scanningCard = false;
+let lastCardRecognizedAt = 0;
+let successTimeout = null;
 let ocrWorkers = [];
 let ocrWorkersLang = null;
 
@@ -77,15 +80,36 @@ function stopScanning() {
     scanInterval = null;
   }
   scanningCard = false;
+  if (successTimeout) {
+    clearTimeout(successTimeout);
+    successTimeout = null;
+  }
+  $('#scan-success').hide();
   stopOcrWorkers();
+}
+
+function showScanSuccess() {
+  $('#scan-success').show();
+  if (successTimeout) {
+    clearTimeout(successTimeout);
+  }
+  successTimeout = setTimeout(function() {
+    $('#scan-success').hide();
+    successTimeout = null;
+  }, SCAN_COOLDOWN_MS);
 }
 
 function updateScanStatus(message) {
   $('#scan-status').html(message);
 }
 
+function cardDisplayName(card) {
+  let localized = jQuery.i18n.prop(card.id + '.name');
+  return (localized && localized !== card.id + '.name') ? localized : card.name;
+}
+
 function scanFrame() {
-  if (scanningCard || !cameraStream) {
+  if (scanningCard || !cameraStream || Date.now() - lastCardRecognizedAt < SCAN_COOLDOWN_MS) {
     return;
   }
   let video = document.getElementById('camera-preview');
@@ -109,7 +133,9 @@ function scanFrame() {
     .then(function(card) {
       scanningCard = false;
       if (card) {
-        updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + card.name);
+        lastCardRecognizedAt = Date.now();
+        showScanSuccess();
+        updateScanStatus(jQuery.i18n.prop('scan.found') + ': ' + cardDisplayName(card));
         addToView(card.id);
         if (hand.size() >= hand.limit()) {
           $('#camera-modal').modal('hide');
@@ -223,19 +249,15 @@ function matchCardWithScore(text) {
   let bestMatched = 0;
   for (const id in allCards) {
     const card = allCards[id];
-    let candidates = [{ value: card.name, isText: false }];
+    let candidates = [{ value: card.name }];
     if (typeof jQuery !== 'undefined' && jQuery.i18n) {
       let localizedName = jQuery.i18n.prop(id + '.name');
       if (localizedName && localizedName !== id + '.name') {
-        candidates.push({ value: localizedName, isText: false });
-      }
-      let localizedText = jQuery.i18n.prop(id + '.text');
-      if (localizedText && localizedText !== id + '.text') {
-        candidates.push({ value: localizedText, isText: true });
+        candidates.push({ value: localizedName });
       }
     }
     for (const candidate of candidates) {
-      let score = candidateScore(candidate.value, ocrText, candidate.isText);
+      let score = candidateScore(candidate.value, ocrText);
       if (score.ratio > bestRatio || (score.ratio === bestRatio && score.matched > bestMatched)) {
         bestRatio = score.ratio;
         bestMatched = score.matched;
@@ -264,21 +286,6 @@ function nameMatchScore(name, ocrText) {
   return { ratio: matched / nameWords.length, matched: matched };
 }
 
-function candidateScore(value, ocrText, isText) {
-  if (isText) {
-    return textMatchScore(normalizeText(value), ocrText);
-  }
+function candidateScore(value, ocrText) {
   return nameMatchScore(normalizeText(value), ocrText);
-}
-
-function textMatchScore(text, ocrText) {
-  let all = text.split(' ').filter(function(word) { return word.length > 4; });
-  let words = all.filter(function(word, ix) { return all.indexOf(word) === ix; });
-  let matched = 0;
-  for (const word of words) {
-    if (ocrText.includes(word)) {
-      matched++;
-    }
-  }
-  return { ratio: matched >= 4 ? Math.min(1, matched / 6) : 0, matched: matched };
 }

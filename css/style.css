@@ -406,10 +406,40 @@ span.card-name {
   font-style: italic;
 }
 
+#camera-container {
+  position: relative;
+  width: 100%;
+}
+
 #camera-preview {
   display: block;
   width: 100%;
   background-color: #000;
+}
+
+#scan-success {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: none;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background-color: rgba(40, 167, 69, 0.85);
+  pointer-events: none;
+}
+
+#scan-success::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.4rem;
+  height: 2.8rem;
+  border: solid #fff;
+  border-width: 0 0.4rem 0.4rem 0;
+  transform: translate(-50%, -60%) rotate(45deg);
 }
 
 #scan-status {
