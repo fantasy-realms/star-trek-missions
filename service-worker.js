@@ -1,5 +1,5 @@
 const APP_PREFIX = 'star-trek-missions-';
-const VERSION = '0.0.3';
+const VERSION = '0.0.4';
 const CACHE_NAME = APP_PREFIX + VERSION;
 const URLS = [
   '/',
@@ -21,6 +21,7 @@ const URLS = [
   'js/jquery.i18n.properties.min.js',
   'js/jquery-3.7.1.min.js',
   'js/tesseract.min.js',
+  'js/scanner.js',
   'i18n/Messages.properties',
   'sound/clear.mp3',
   'sound/click.mp3',
