@@ -68,6 +68,7 @@ function selectLanguage(lang) {
 }
 
 function updateLabels(lang) {
+  $('#scan').html(jQuery.i18n.prop('button.scan'));
   $('#clear').html(jQuery.i18n.prop('button.reset'));
   $('#sound-label').html(jQuery.i18n.prop('button.sound'));
   $('#selected-language').html(languages[lang]);
@@ -84,6 +85,10 @@ function reset() {
   selectedCard = NONE;
   borgCubeIx = NONE;
   $("#hand").show();
+}
+
+function scan() {
+  click.play();
 }
 
 function toggleSound() {
