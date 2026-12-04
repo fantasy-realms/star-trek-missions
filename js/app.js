@@ -36,6 +36,9 @@ $(document).ready(function() {
       $('#sound-state').change(function () {
         toggleSound();
       });
+      $('#camera-modal').on('hidden.bs.modal', function () {
+        stopCamera();
+      });
       updateLabels(lang);
     }
   });
@@ -48,6 +51,7 @@ const magic = new Audio('sound/magic.mp3');
 let actionId = NONE;
 let selectedCard = NONE;
 let borgCubeIx = NONE;
+let cameraStream = null;
 
 function selectLanguage(lang) {
   localStorage.setItem('language', lang);
@@ -70,6 +74,8 @@ function selectLanguage(lang) {
 function updateLabels(lang) {
   $('#scan').html(jQuery.i18n.prop('button.scan'));
   $('#clear').html(jQuery.i18n.prop('button.reset'));
+  $('#camera-modal-title').html(jQuery.i18n.prop('button.scan'));
+  $('#camera-close').html(jQuery.i18n.prop('button.cancel'));
   $('#sound-label').html(jQuery.i18n.prop('button.sound'));
   $('#selected-language').html(languages[lang]);
   $('#language .dropdown-item').removeClass('active');
@@ -89,6 +95,37 @@ function reset() {
 
 function scan() {
   click.play();
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+      .then(function(stream) {
+        cameraStream = stream;
+        let video = document.getElementById('camera-preview');
+        if ('srcObject' in video) {
+          video.srcObject = stream;
+        } else {
+          video.src = window.URL.createObjectURL(stream);
+        }
+        $('#camera-modal').modal('show');
+      })
+      .catch(function() {
+        alert(jQuery.i18n.prop('scan.error'));
+      });
+  } else {
+    alert(jQuery.i18n.prop('scan.error'));
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(function(track) {
+      track.stop();
+    });
+    cameraStream = null;
+  }
+  let video = document.getElementById('camera-preview');
+  if (video) {
+    video.srcObject = null;
+  }
 }
 
 function toggleSound() {

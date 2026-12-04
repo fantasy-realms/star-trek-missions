@@ -405,3 +405,8 @@ li.tags span.affiliation span {
 span.card-name {
   font-style: italic;
 }
+
+#camera-preview {
+  width: 100%;
+  background-color: #000;
+}
