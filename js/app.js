@@ -63,8 +63,8 @@ let borgCubeIx = NONE;
 let cameraStream = null;
 let scanInterval = null;
 let scanningCard = false;
-let ocrWorker = null;
-let ocrWorkerLang = null;
+let ocrWorkers = [];
+let ocrWorkersLang = null;
 
 function selectLanguage(lang) {
   localStorage.setItem('language', lang);
@@ -154,11 +154,7 @@ function stopScanning() {
     scanInterval = null;
   }
   scanningCard = false;
-  if (ocrWorker) {
-    ocrWorker.terminate();
-    ocrWorker = null;
-    ocrWorkerLang = null;
-  }
+  stopOcrWorkers();
 }
 
 function updateScanStatus(message) {
@@ -181,25 +177,9 @@ function scanFrame() {
   canvas.height = Math.round(video.videoHeight * scale);
   let ctx = canvas.getContext('2d');
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  let pixels = imageData.data;
-  let sum = 0;
-  for (let i = 0; i < pixels.length; i += 4) {
-    pixels[i] = 255 - pixels[i];
-    pixels[i + 1] = 255 - pixels[i + 1];
-    pixels[i + 2] = 255 - pixels[i + 2];
-    sum += 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-  }
-  let threshold = sum / (pixels.length / 4);
-  for (let i = 0; i < pixels.length; i += 4) {
-    let gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-    let v = gray >= threshold ? 255 : 0;
-    pixels[i] = v;
-    pixels[i + 1] = v;
-    pixels[i + 2] = v;
-  }
-  ctx.putImageData(imageData, 0, 0);
-  recognizeCard(canvas.toDataURL('image/png'))
+  let rawImage = canvas.toDataURL('image/png');
+  let invertedImage = binarizeCanvas(canvas, true).toDataURL('image/png');
+  recognizeCard(rawImage, invertedImage)
     .then(function(card) {
       scanningCard = false;
       if (card) {
@@ -216,37 +196,93 @@ function scanFrame() {
     });
 }
 
-function getOcrWorker() {
+function getOcrWorkers() {
   let ocrLang = ocrLanguages[localStorage.getItem('language') || 'en'] || 'eng';
-  if (ocrWorker && ocrWorkerLang === ocrLang) {
-    return Promise.resolve(ocrWorker);
+  if (ocrWorkers.length > 0 && ocrWorkersLang === ocrLang) {
+    return Promise.resolve(ocrWorkers);
   }
-  if (ocrWorker) {
-    ocrWorker.terminate();
-    ocrWorker = null;
-  }
-  return Tesseract.createWorker(ocrLang).then(function(worker) {
-    return worker.setParameters({
-      tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789' -"
-    }).then(function() {
-      ocrWorker = worker;
-      ocrWorkerLang = ocrLang;
-      return worker;
+  return stopOcrWorkers().then(function() {
+    return Promise.all([Tesseract.createWorker(ocrLang), Tesseract.createWorker(ocrLang)]).then(function(workers) {
+      return Promise.all(workers.map(function(worker) {
+        return worker.setParameters({
+          tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789' -"
+        }).then(function() {
+          return worker;
+        });
+      })).then(function() {
+        ocrWorkers = workers;
+        ocrWorkersLang = ocrLang;
+        return workers;
+      });
     });
   });
 }
 
-function recognizeCard(image) {
-  return getOcrWorker().then(function(worker) {
-    return worker.recognize(image).then(function(result) {
-      return matchCard(result.data.text);
+function stopOcrWorkers() {
+  let old = ocrWorkers;
+  ocrWorkers = [];
+  ocrWorkersLang = null;
+  return Promise.all(old.map(function(worker) {
+    return worker.terminate();
+  })).then(function() {});
+}
+
+function recognizeCard(rawImage, invertedImage) {
+  return getOcrWorkers().then(function(workers) {
+    return Promise.all([
+      workers[0].recognize(rawImage).then(function(result) {
+        return matchCardWithScore(result.data.text);
+      }),
+      workers[1].recognize(invertedImage).then(function(result) {
+        return matchCardWithScore(result.data.text);
+      })
+    ]).then(function(matches) {
+      let best = matches[0];
+      if (matches[1].ratio > best.ratio || (matches[1].ratio === best.ratio && matches[1].matched > best.matched)) {
+        best = matches[1];
+      }
+      return best.ratio >= 0.6 ? best.card : null;
     });
   });
+}
+
+function binarizeCanvas(source, invert) {
+  let canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = source.height;
+  let ctx = canvas.getContext('2d');
+  ctx.drawImage(source, 0, 0);
+  let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let pixels = imageData.data;
+  let sum = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    let r = invert ? 255 - pixels[i] : pixels[i];
+    let g = invert ? 255 - pixels[i + 1] : pixels[i + 1];
+    let b = invert ? 255 - pixels[i + 2] : pixels[i + 2];
+    pixels[i] = r;
+    pixels[i + 1] = g;
+    pixels[i + 2] = b;
+    sum += 0.299 * r + 0.587 * g + 0.114 * b;
+  }
+  let threshold = sum / (pixels.length / 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    let gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+    let v = gray >= threshold ? 255 : 0;
+    pixels[i] = v;
+    pixels[i + 1] = v;
+    pixels[i + 2] = v;
+  }
+  ctx.putImageData(imageData, 0, 0);
+  return canvas;
 }
 
 function matchCard(text) {
+  let match = matchCardWithScore(text);
+  return match.ratio >= 0.6 ? match.card : null;
+}
+
+function matchCardWithScore(text) {
   let ocrText = normalizeText(text);
-  console.log(ocrText);
   let allCards = {};
   Object.assign(allCards, deck.galaxyCards, deck.missions);
   let bestCard = null;
@@ -274,7 +310,7 @@ function matchCard(text) {
       }
     }
   }
-  return bestRatio >= 0.6 ? bestCard : null;
+  return { card: bestCard, ratio: bestRatio, matched: bestMatched };
 }
 
 function normalizeText(text) {
