@@ -15,7 +15,14 @@ let ocrWorkers = [];
 let ocrWorkersLang = null;
 
 $(document).ready(function() {
+  $('#camera-preview').on('loadedmetadata', function () {
+    positionCardOverlay();
+  });
+  $(window).on('resize', function () {
+    positionCardOverlay();
+  });
   $('#camera-modal').on('shown.bs.modal', function () {
+    positionCardOverlay();
     startScanning();
   });
   $('#camera-modal').on('hidden.bs.modal', function () {
@@ -32,6 +39,29 @@ function updateScannerLabels() {
 
 function updateScanButton() {
   $('#scan').prop('disabled', hand.size() >= hand.limit());
+}
+
+function positionCardOverlay() {
+  let container = document.getElementById('camera-container');
+  let overlay = document.getElementById('card-overlay');
+  if (!container || !overlay) {
+    return;
+  }
+  let cw = container.clientWidth;
+  let ch = container.clientHeight;
+  if (!cw || !ch) {
+    return;
+  }
+  let w = cw * 0.6;
+  let h = w * (88 / 63);
+  if (h > ch * 0.9) {
+    h = ch * 0.9;
+    w = h * (63 / 88);
+  }
+  overlay.style.width = w + 'px';
+  overlay.style.height = h + 'px';
+  overlay.style.left = ((cw - w) / 2) + 'px';
+  overlay.style.top = ((ch - h) / 2) + 'px';
 }
 
 function scan() {
@@ -113,20 +143,33 @@ function scanFrame() {
     return;
   }
   let video = document.getElementById('camera-preview');
-  if (!video || video.readyState < 2 || !video.videoWidth) {
+  let overlay = document.getElementById('card-overlay');
+  if (!video || video.readyState < 2 || !video.videoWidth || !overlay) {
     return;
   }
   scanningCard = true;
   updateScanStatus(jQuery.i18n.prop('scan.searching'));
+  let videoRect = video.getBoundingClientRect();
+  let overlayRect = overlay.getBoundingClientRect();
+  let scaleX = video.videoWidth / videoRect.width;
+  let scaleY = video.videoHeight / videoRect.height;
+  let sx = Math.max(0, (overlayRect.left - videoRect.left) * scaleX);
+  let sy = Math.max(0, (overlayRect.top - videoRect.top) * scaleY);
+  let sw = Math.min(video.videoWidth - sx, overlayRect.width * scaleX);
+  let sh = Math.min(video.videoHeight - sy, overlayRect.height * 0.2 * scaleY);
+  if (sw <= 0 || sh <= 0) {
+    scanningCard = false;
+    return;
+  }
   let canvas = document.createElement('canvas');
-  let scale = Math.min(1, 800 / video.videoWidth);
-  canvas.width = Math.round(video.videoWidth * scale);
-  canvas.height = Math.round(video.videoHeight * scale);
+  let scale = 1600 / sw;
+  canvas.width = Math.round(sw * scale);
+  canvas.height = Math.round(sh * scale);
   let ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
   let rawImage = canvas.toDataURL('image/png');
   let invertedImage = binarizeCanvas(canvas, true).toDataURL('image/png');
-  let stretched = stretchCanvas(canvas, 1.5);
+  let stretched = stretchCanvas(canvas, 2);
   let stretchedRawImage = stretched.toDataURL('image/png');
   let stretchedInvertedImage = binarizeCanvas(stretched, true).toDataURL('image/png');
   recognizeCard([rawImage, invertedImage, stretchedRawImage, stretchedInvertedImage])
@@ -140,13 +183,10 @@ function scanFrame() {
         if (hand.size() >= hand.limit()) {
           $('#camera-modal').modal('hide');
         }
-      } else {
-        updateScanStatus(jQuery.i18n.prop('scan.notfound'));
       }
     })
     .catch(function() {
       scanningCard = false;
-      updateScanStatus(jQuery.i18n.prop('scan.notfound'));
     });
 }
 
