@@ -309,7 +309,7 @@ function normalizeText(text) {
 
 function nameMatchScore(name, ocrText, ocrCondensed) {
     let nameWords = name.split(' ').filter(function (word) {
-        return word.length > 2;
+        return word.length > 2 || word === '1' || word === '2';
     });
     if (nameWords.length === 0) {
         return {ratio: 0, matched: 0};
