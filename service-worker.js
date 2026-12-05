@@ -89,7 +89,7 @@ self.addEventListener('activate', function (e) {
       });
       cacheWhitelist.push(CACHE_NAME);
       return Promise.all(keyList.map(function (key, i) {
-        if (cacheWhitelist.indexOf(key) === -1) {
+        if (!cacheWhitelist.includes(key)) {
           console.log('deleting cache: ' + keyList[i]);
           return caches.delete(keyList[i]);
         }
