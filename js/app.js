@@ -170,7 +170,7 @@ function getHandFromQueryString() {
   for (const element of params) {
     let param = element.split('=');
     if (param[0] === 'hand') {
-      hand.loadFromString(decodeURIComponent(param[1]).replace(/ /g, '+'));
+      hand.loadFromString(decodeURIComponent(param[1]).replaceAll(' ', '+'));
     }
   }
   updateHandView();
