@@ -21,8 +21,10 @@ const languages = {
   'de': 'Deutsch'
 }
 
+const DEFAULT_LANGUAGE = 'en';
+
 $(document).ready(function() {
-  const lang = localStorage.getItem('language') || 'en'; 
+  const lang = localStorage.getItem('language') || DEFAULT_LANGUAGE;
   jQuery.i18n.properties({
     name:'Messages', 
     path:'i18n/', 
@@ -45,8 +47,8 @@ const click = new Audio('sound/click.mp3');
 const swoosh = new Audio('sound/swoosh.mp3');
 const clear = new Audio('sound/clear.mp3');
 const magic = new Audio('sound/magic.mp3');
-let actionId = NONE;
-let selectedCard = NONE;
+let actionId = NO_CARD;
+let selectedCard = NO_CARD;
 let borgCubeIx = NONE;
 
 function selectLanguage(lang) {
@@ -81,8 +83,8 @@ function reset() {
   hand.clear();
   showCards();
   updateHandView();
-  actionId = NONE;
-  selectedCard = NONE;
+  actionId = NO_CARD;
+  selectedCard = NO_CARD;
   borgCubeIx = NONE;
   $("#hand").show();
 }
@@ -96,8 +98,8 @@ function addToView(id) {
   if (hand.addCard(deck.getCardById(id))) {
     click.play();
     updateHandView();
-    actionId = NONE;
-    selectedCard = NONE;
+    actionId = NO_CARD;
+    selectedCard = NO_CARD;
     borgCubeIx = NONE;
   }
 }
@@ -137,7 +139,7 @@ function updateHandView() {
   let score = hand.score();
   let html = template({
     playerCards: hand.cards(),
-    thoughtMakerTarget: actionId === THOUGHT_MAKER ? selectedCard : ''
+    thoughtMakerTarget: actionId === THOUGHT_MAKER ? selectedCard : NO_CARD
   }, {
     allowProtoMethodsByDefault: true
   });
@@ -170,7 +172,7 @@ function getHandFromQueryString() {
   for (const element of params) {
     let param = element.split('=');
     if (param[0] === 'hand') {
-      hand.loadFromString(decodeURIComponent(param[1]).replace(/ /g, '+'));
+      hand.loadFromString(decodeURIComponent(param[1]).replaceAll(' ', '+'));
     }
   }
   updateHandView();
@@ -179,7 +181,7 @@ function getHandFromQueryString() {
 function useCardAction(id) {
   click.play();
   actionId = id;
-  selectedCard = NONE;
+  selectedCard = NO_CARD;
   borgCubeIx = NONE;
   hand.undoCardAction(id);
   showCards();
@@ -192,8 +194,8 @@ function useCardAction(id) {
 function cancelCardAction(id) {
   click.play();
   hand.undoCardAction(id)
-  actionId = NONE;
-  selectedCard = NONE;
+  actionId = NO_CARD;
+  selectedCard = NO_CARD;
   borgCubeIx = NONE;
   $('#card-action-cancel-' + id).hide();
   $('#card-action-use-' + id).show();
@@ -205,7 +207,7 @@ function useBorgCube(ix) {
   click.play();
   actionId = BORG_CUBE;
   borgCubeIx = ix;
-  selectedCard = NONE;
+  selectedCard = NO_CARD;
   let borgCube = hand.getCardById(BORG_CUBE);
   if (borgCube.actionData !== undefined) {
     delete borgCube.actionData[ix];
@@ -219,9 +221,9 @@ function useBorgCube(ix) {
 
 function cancelBorgCube(ix) {
   click.play();
-  actionId = NONE;
+  actionId = NO_CARD;
   borgCubeIx = NONE;
-  selectedCard = NONE;
+  selectedCard = NO_CARD;
   let borgCube = hand.getCardById(BORG_CUBE);
   if (borgCube.actionData !== undefined) {
     delete borgCube.actionData[ix];
