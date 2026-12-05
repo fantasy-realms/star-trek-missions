@@ -422,7 +422,7 @@ span.card-name {
   position: absolute;
   border: 3px solid #00a99d;
   border-radius: 24px;
-  background: linear-gradient(to bottom, rgba(0, 169, 157, 0) 0%, rgba(0, 169, 157, 0) 20%, rgba(0, 169, 157, 0.4) 20%, rgba(0, 169, 157, 0.2) 100%);
+  background: linear-gradient(to bottom, rgba(0, 169, 157, 0) 0%, rgba(0, 169, 157, 0) 22%, rgba(0, 169, 157, 0.4) 22%, rgba(0, 169, 157, 0.2) 100%);
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
@@ -432,7 +432,7 @@ span.card-name {
   position: absolute;
   left: 0;
   right: 0;
-  top: 20%;
+  top: 22%;
   border-top: 2px solid #00a99d;
 }
 

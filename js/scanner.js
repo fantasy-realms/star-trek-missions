@@ -5,6 +5,7 @@ const ocrLanguages = {
 
 const SCAN_INTERVAL_MS = 500;
 const SCAN_COOLDOWN_MS = 2000;
+const CARD_TITLE_FRACTION = 0.22;
 
 let cameraStream = null;
 let scanInterval = null;
@@ -157,7 +158,7 @@ function scanFrame() {
     let sx = Math.max(0, (overlayRect.left - videoRect.left) * scaleX);
     let sy = Math.max(0, (overlayRect.top - videoRect.top) * scaleY);
     let sw = Math.min(video.videoWidth - sx, overlayRect.width * scaleX);
-    let sh = Math.min(video.videoHeight - sy, overlayRect.height * 0.2 * scaleY);
+    let sh = Math.min(video.videoHeight - sy, overlayRect.height * CARD_TITLE_FRACTION * scaleY);
     if (sw <= 0 || sh <= 0) {
         scanningCard = false;
         return;
