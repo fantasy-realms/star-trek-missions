@@ -5,7 +5,27 @@ const ocrLanguages = {
 
 const SCAN_INTERVAL_MS = 500;
 const SCAN_COOLDOWN_MS = 2000;
-const CARD_TITLE_FRACTION = 0.22;
+const CARD_TITLE_FRACTION = 0.22;        // top fraction of the overlay box where the card title is located
+
+const OVERLAY_WIDTH_FRACTION = 0.6;       // overlay box width relative to the container width
+const CARD_ASPECT_RATIO = 88 / 63;        // card aspect ratio width:height
+const OVERLAY_MAX_HEIGHT_FRACTION = 0.9;  // max overlay box height relative to the container height
+
+const OCR_WORKER_COUNT = 4;               // parallel workers, one image variant per worker
+const OCR_UPSCALE_WIDTH = 1600;           // target width of the title strip for OCR
+const STRETCH_FACTOR = 2;                 // horizontal stretch of the stretched image variant
+const MATCH_THRESHOLD = 0.6;              // minimum score for a card to count as recognized
+
+const VIDEO_READY_STATE = 2;              // HTMLVideoElement.HAVE_CURRENT_DATA
+const PIXEL_STRIDE = 4;                   // bytes per pixel (RGBA)
+const CHANNEL_MAX = 255;                  // color channel maximum
+const LUMA_R = 0.299;                     // luma weight red
+const LUMA_G = 0.587;                     // luma weight green
+const LUMA_B = 0.114;                     // luma weight blue
+
+const MIN_WORD_LENGTH = 3;                // OCR word counts only from this length on (except '1'/'2')
+
+const OCR_CHAR_WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789' -";
 
 let cameraStream = null;
 let scanInterval = null;
@@ -54,11 +74,11 @@ function positionCardOverlay() {
     if (!cw || !ch) {
         return;
     }
-    let w = cw * 0.6;
-    let h = w * (88 / 63);
-    if (h > ch * 0.9) {
-        h = ch * 0.9;
-        w = h * (63 / 88);
+    let w = cw * OVERLAY_WIDTH_FRACTION;
+    let h = w * CARD_ASPECT_RATIO;
+    if (h > ch * OVERLAY_MAX_HEIGHT_FRACTION) {
+        h = ch * OVERLAY_MAX_HEIGHT_FRACTION;
+        w = h / CARD_ASPECT_RATIO;
     }
     overlay.style.width = w + 'px';
     overlay.style.height = h + 'px';
@@ -146,7 +166,7 @@ function scanFrame() {
     }
     let video = document.getElementById('camera-preview');
     let overlay = document.getElementById('card-overlay');
-    if (!video || video.readyState < 2 || !video.videoWidth || !overlay) {
+    if (!video || video.readyState < VIDEO_READY_STATE || !video.videoWidth || !overlay) {
         return;
     }
     scanningCard = true;
@@ -164,16 +184,17 @@ function scanFrame() {
         return;
     }
     let canvas = document.createElement('canvas');
-    let scale = 1600 / sw;
+    let scale = OCR_UPSCALE_WIDTH / sw;
     canvas.width = Math.round(sw * scale);
     canvas.height = Math.round(sh * scale);
     let ctx = canvas.getContext('2d');
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     let rawImage = canvas.toDataURL('image/png');
     let invertedImage = binarizeCanvas(canvas, true).toDataURL('image/png');
-    let stretched = stretchCanvas(canvas, 2);
+    let stretched = stretchCanvas(canvas, STRETCH_FACTOR);
     let stretchedRawImage = stretched.toDataURL('image/png');
     let stretchedInvertedImage = binarizeCanvas(stretched, true).toDataURL('image/png');
+    // one image variant per OCR worker
     recognizeCard([rawImage, invertedImage, stretchedRawImage, stretchedInvertedImage])
         .then(function (card) {
             scanningCard = false;
@@ -193,17 +214,18 @@ function scanFrame() {
 }
 
 async function getOcrWorkers() {
-    let ocrLang = ocrLanguages[localStorage.getItem('language') || 'en'] || 'eng';
+    let language = localStorage.getItem('language') || DEFAULT_LANGUAGE;
+    let ocrLang = ocrLanguages[language] || ocrLanguages[DEFAULT_LANGUAGE];
     if (ocrWorkers.length > 0 && ocrWorkersLang === ocrLang) {
         return ocrWorkers;
     }
     await stopOcrWorkers();
-    let workers = await Promise.all([0, 1, 2, 3].map(function () {
+    let workers = await Promise.all(Array.from({length: OCR_WORKER_COUNT}, function () {
         return Tesseract.createWorker(ocrLang);
     }));
     await Promise.all(workers.map(function (worker) {
         return worker.setParameters({
-            tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜabcdefghijklmnopqrstuvwxyzäöüß0123456789' -"
+            tessedit_char_whitelist: OCR_CHAR_WHITELIST
         });
     }));
     ocrWorkers = workers;
@@ -233,7 +255,7 @@ async function recognizeCard(images) {
             best = matches[i];
         }
     }
-    return best.ratio >= 0.6 ? best.card : null;
+    return best.ratio >= MATCH_THRESHOLD ? best.card : null;
 }
 
 function binarizeCanvas(source, invert) {
@@ -245,19 +267,19 @@ function binarizeCanvas(source, invert) {
     let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     let pixels = imageData.data;
     let sum = 0;
-    for (let i = 0; i < pixels.length; i += 4) {
-        let r = invert ? 255 - pixels[i] : pixels[i];
-        let g = invert ? 255 - pixels[i + 1] : pixels[i + 1];
-        let b = invert ? 255 - pixels[i + 2] : pixels[i + 2];
+    for (let i = 0; i < pixels.length; i += PIXEL_STRIDE) {
+        let r = invert ? CHANNEL_MAX - pixels[i] : pixels[i];
+        let g = invert ? CHANNEL_MAX - pixels[i + 1] : pixels[i + 1];
+        let b = invert ? CHANNEL_MAX - pixels[i + 2] : pixels[i + 2];
         pixels[i] = r;
         pixels[i + 1] = g;
         pixels[i + 2] = b;
-        sum += 0.299 * r + 0.587 * g + 0.114 * b;
+        sum += LUMA_R * r + LUMA_G * g + LUMA_B * b;
     }
-    let threshold = sum / (pixels.length / 4);
-    for (let i = 0; i < pixels.length; i += 4) {
-        let gray = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-        let v = gray >= threshold ? 255 : 0;
+    let threshold = sum / (pixels.length / PIXEL_STRIDE);
+    for (let i = 0; i < pixels.length; i += PIXEL_STRIDE) {
+        let gray = LUMA_R * pixels[i] + LUMA_G * pixels[i + 1] + LUMA_B * pixels[i + 2];
+        let v = gray >= threshold ? CHANNEL_MAX : 0;
         pixels[i] = v;
         pixels[i + 1] = v;
         pixels[i + 2] = v;
@@ -310,7 +332,7 @@ function normalizeText(text) {
 
 function nameMatchScore(name, ocrText, ocrCondensed) {
     let nameWords = name.split(' ').filter(function (word) {
-        return word.length > 2 || word === '1' || word === '2';
+        return word.length >= MIN_WORD_LENGTH || word === '1' || word === '2';
     });
     if (nameWords.length === 0) {
         return {ratio: 0, matched: 0};

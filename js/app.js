@@ -21,8 +21,10 @@ const languages = {
   'de': 'Deutsch'
 }
 
+const DEFAULT_LANGUAGE = 'en';
+
 $(document).ready(function() {
-  const lang = localStorage.getItem('language') || 'en'; 
+  const lang = localStorage.getItem('language') || DEFAULT_LANGUAGE;
   jQuery.i18n.properties({
     name:'Messages', 
     path:'i18n/', 
