@@ -1407,6 +1407,7 @@ function calculateCombatSystemScore(id, hand) {
 }
 
 const NONE = -1;
+const NO_CARD = '';
 const THOUGHT_MAKER = 'G41';
 const UNIDENTIFIED_SHIP = 'G48';
 const BORG_CUBE = 'M02';
