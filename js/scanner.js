@@ -69,21 +69,21 @@ function positionCardOverlay() {
     if (!container || !overlay) {
         return;
     }
-    let cw = container.clientWidth;
-    let ch = container.clientHeight;
-    if (!cw || !ch) {
+    let containerWidth = container.clientWidth;
+    let containerHeight = container.clientHeight;
+    if (!containerWidth || !containerHeight) {
         return;
     }
-    let w = cw * OVERLAY_WIDTH_FRACTION;
-    let h = w * CARD_ASPECT_RATIO;
-    if (h > ch * OVERLAY_MAX_HEIGHT_FRACTION) {
-        h = ch * OVERLAY_MAX_HEIGHT_FRACTION;
-        w = h / CARD_ASPECT_RATIO;
+    let overlayWidth = containerWidth * OVERLAY_WIDTH_FRACTION;
+    let overlayHeight = overlayWidth * CARD_ASPECT_RATIO;
+    if (overlayHeight > containerHeight * OVERLAY_MAX_HEIGHT_FRACTION) {
+        overlayHeight = containerHeight * OVERLAY_MAX_HEIGHT_FRACTION;
+        overlayWidth = overlayHeight / CARD_ASPECT_RATIO;
     }
-    overlay.style.width = w + 'px';
-    overlay.style.height = h + 'px';
-    overlay.style.left = ((cw - w) / 2) + 'px';
-    overlay.style.top = ((ch - h) / 2) + 'px';
+    overlay.style.width = overlayWidth + 'px';
+    overlay.style.height = overlayHeight + 'px';
+    overlay.style.left = ((containerWidth - overlayWidth) / 2) + 'px';
+    overlay.style.top = ((containerHeight - overlayHeight) / 2) + 'px';
 }
 
 function scan() {
@@ -175,20 +175,20 @@ function scanFrame() {
     let overlayRect = overlay.getBoundingClientRect();
     let scaleX = video.videoWidth / videoRect.width;
     let scaleY = video.videoHeight / videoRect.height;
-    let sx = Math.max(0, (overlayRect.left - videoRect.left) * scaleX);
-    let sy = Math.max(0, (overlayRect.top - videoRect.top) * scaleY);
-    let sw = Math.min(video.videoWidth - sx, overlayRect.width * scaleX);
-    let sh = Math.min(video.videoHeight - sy, overlayRect.height * CARD_TITLE_FRACTION * scaleY);
-    if (sw <= 0 || sh <= 0) {
+    let srcX = Math.max(0, (overlayRect.left - videoRect.left) * scaleX);
+    let srcY = Math.max(0, (overlayRect.top - videoRect.top) * scaleY);
+    let srcWidth = Math.min(video.videoWidth - srcX, overlayRect.width * scaleX);
+    let srcHeight = Math.min(video.videoHeight - srcY, overlayRect.height * CARD_TITLE_FRACTION * scaleY);
+    if (srcWidth <= 0 || srcHeight <= 0) {
         scanningCard = false;
         return;
     }
     let canvas = document.createElement('canvas');
-    let scale = OCR_UPSCALE_WIDTH / sw;
-    canvas.width = Math.round(sw * scale);
-    canvas.height = Math.round(sh * scale);
+    let scale = OCR_UPSCALE_WIDTH / srcWidth;
+    canvas.width = Math.round(srcWidth * scale);
+    canvas.height = Math.round(srcHeight * scale);
     let ctx = canvas.getContext('2d');
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, srcX, srcY, srcWidth, srcHeight, 0, 0, canvas.width, canvas.height);
     let rawImage = canvas.toDataURL('image/png');
     let invertedImage = binarizeCanvas(canvas, true).toDataURL('image/png');
     let stretched = stretchCanvas(canvas, STRETCH_FACTOR);
@@ -245,14 +245,14 @@ function stopOcrWorkers() {
 
 async function recognizeCard(images) {
     let workers = await getOcrWorkers();
-    let matches = await Promise.all(images.map(async function (image, ix) {
-        let result = await workers[ix].recognize(image);
+    let matches = await Promise.all(images.map(async function (image, index) {
+        let result = await workers[index].recognize(image);
         return matchCardWithScore(result.data.text);
     }));
     let best = matches[0];
-    for (let i = 1; i < matches.length; i++) {
-        if (matches[i].ratio > best.ratio || (matches[i].ratio === best.ratio && matches[i].matched > best.matched)) {
-            best = matches[i];
+    for (let index = 1; index < matches.length; index++) {
+        if (matches[index].ratio > best.ratio || (matches[index].ratio === best.ratio && matches[index].matched > best.matched)) {
+            best = matches[index];
         }
     }
     return best.ratio >= MATCH_THRESHOLD ? best.card : null;
@@ -267,22 +267,22 @@ function binarizeCanvas(source, invert) {
     let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     let pixels = imageData.data;
     let sum = 0;
-    for (let i = 0; i < pixels.length; i += PIXEL_STRIDE) {
-        let r = invert ? CHANNEL_MAX - pixels[i] : pixels[i];
-        let g = invert ? CHANNEL_MAX - pixels[i + 1] : pixels[i + 1];
-        let b = invert ? CHANNEL_MAX - pixels[i + 2] : pixels[i + 2];
-        pixels[i] = r;
-        pixels[i + 1] = g;
-        pixels[i + 2] = b;
-        sum += LUMA_R * r + LUMA_G * g + LUMA_B * b;
+    for (let index = 0; index < pixels.length; index += PIXEL_STRIDE) {
+        let red = invert ? CHANNEL_MAX - pixels[index] : pixels[index];
+        let green = invert ? CHANNEL_MAX - pixels[index + 1] : pixels[index + 1];
+        let blue = invert ? CHANNEL_MAX - pixels[index + 2] : pixels[index + 2];
+        pixels[index] = red;
+        pixels[index + 1] = green;
+        pixels[index + 2] = blue;
+        sum += LUMA_R * red + LUMA_G * green + LUMA_B * blue;
     }
     let threshold = sum / (pixels.length / PIXEL_STRIDE);
-    for (let i = 0; i < pixels.length; i += PIXEL_STRIDE) {
-        let gray = LUMA_R * pixels[i] + LUMA_G * pixels[i + 1] + LUMA_B * pixels[i + 2];
-        let v = gray >= threshold ? CHANNEL_MAX : 0;
-        pixels[i] = v;
-        pixels[i + 1] = v;
-        pixels[i + 2] = v;
+    for (let index = 0; index < pixels.length; index += PIXEL_STRIDE) {
+        let gray = LUMA_R * pixels[index] + LUMA_G * pixels[index + 1] + LUMA_B * pixels[index + 2];
+        let shade = gray >= threshold ? CHANNEL_MAX : 0;
+        pixels[index] = shade;
+        pixels[index + 1] = shade;
+        pixels[index + 2] = shade;
     }
     ctx.putImageData(imageData, 0, 0);
     return canvas;
