@@ -17,7 +17,7 @@ js/hand.js
 js/bootstrap.bundle.min.js
 js/handlebars.min-v4.7.10.js
 js/jquery.i18n.properties.min.js
-js/jquery-3.7.1.min.js
+js/jquery-3.8.0.min.js
 js/tesseract.min.js
 js/scanner.js
 i18n/Messages.properties
