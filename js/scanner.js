@@ -66,7 +66,7 @@ function positionCardOverlay() {
 
 function scan() {
   click.play();
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  if (navigator?.mediaDevices?.getUserMedia) {
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
       .then(function(stream) {
         cameraStream = stream;
@@ -282,6 +282,7 @@ function stretchCanvas(source, factor) {
 
 function matchCardWithScore(text) {
   let ocrText = normalizeText(text);
+  let ocrCondensed = ocrText.replace(/[^a-z0-9']/g, '');
   let allCards = {};
   Object.assign(allCards, deck.galaxyCards, deck.missions);
   let bestCard = null;
@@ -297,7 +298,7 @@ function matchCardWithScore(text) {
       }
     }
     for (const candidate of candidates) {
-      let score = candidateScore(candidate.value, ocrText);
+      let score = candidateScore(candidate.value, ocrText, ocrCondensed);
       if (score.ratio > bestRatio || (score.ratio === bestRatio && score.matched > bestMatched)) {
         bestRatio = score.ratio;
         bestMatched = score.matched;
@@ -309,23 +310,23 @@ function matchCardWithScore(text) {
 }
 
 function normalizeText(text) {
-  return text.toLowerCase().replace(/[^a-z0-9'\- ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function nameMatchScore(name, ocrText) {
+function nameMatchScore(name, ocrText, ocrCondensed) {
   let nameWords = name.split(' ').filter(function(word) { return word.length > 2; });
   if (nameWords.length === 0) {
     return { ratio: 0, matched: 0 };
   }
   let matched = 0;
   for (const word of nameWords) {
-    if (ocrText.includes(word)) {
+    if (ocrText.includes(word) || ocrCondensed.includes(word.replace(/[^a-z0-9']/g, ''))) {
       matched++;
     }
   }
   return { ratio: matched / nameWords.length, matched: matched };
 }
 
-function candidateScore(value, ocrText) {
-  return nameMatchScore(normalizeText(value), ocrText);
+function candidateScore(value, ocrText, ocrCondensed) {
+  return nameMatchScore(normalizeText(value), ocrText, ocrCondensed);
 }
