@@ -17,7 +17,7 @@ const URLS = [
   'js/deck.js',
   'js/hand.js',
   'js/bootstrap.bundle.min.js',
-  'js/handlebars.min-v4.7.7.js',
+  'js/handlebars.min-v4.7.10.js',
   'js/jquery.i18n.properties.min.js',
   'js/jquery-3.7.1.min.js',
   'js/tesseract.min.js',
