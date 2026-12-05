@@ -41,7 +41,7 @@ const galaxyCards = {
           count++;
         }
       }
-      return count == 1 ? 6 : (count >=2 ? 16 : 0);
+      return count === 1 ? 6 : (count >= 2 ? 16 : 0);
     }
   },
   'G04': {
