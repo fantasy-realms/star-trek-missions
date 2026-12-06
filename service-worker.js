@@ -20,7 +20,7 @@ const URLS = [
   'js/handlebars.min-v4.7.10.js',
   'js/jquery.i18n.properties.min.js',
   'js/jquery-3.8.0.min.js',
-  'js/tesseract.min.js',
+  'js/tesseract.min-v7.0.0.js',
   'js/scanner.js',
   'i18n/Messages.properties',
   'sound/clear.mp3',
