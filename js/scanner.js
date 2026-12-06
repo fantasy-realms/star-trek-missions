@@ -18,6 +18,7 @@ const MATCH_THRESHOLD = 0.6;              // minimum score for a card to count a
 
 const VIDEO_READY_STATE = 2;              // HTMLVideoElement.HAVE_CURRENT_DATA
 const PIXEL_STRIDE = 4;                   // bytes per pixel (RGBA)
+const GRAY_LEVELS = 256;                  // gray value bins for the Otsu histogram
 const CHANNEL_MAX = 255;                  // color channel maximum
 const LUMA_R = 0.299;                     // luma weight red
 const LUMA_G = 0.587;                     // luma weight green
@@ -258,6 +259,36 @@ async function recognizeCard(images) {
     return best.ratio >= MATCH_THRESHOLD ? best.card : null;
 }
 
+function otsuThreshold(histogram, totalPixels) {
+    let sum = 0;
+    for (let level = 0; level < GRAY_LEVELS; level++) {
+        sum += level * histogram[level];
+    }
+    let sumBackground = 0;
+    let weightBackground = 0;
+    let bestVariance = -1;
+    let threshold = 0;
+    for (let level = 0; level < GRAY_LEVELS; level++) {
+        weightBackground += histogram[level];
+        if (weightBackground === 0) {
+            continue;
+        }
+        let weightForeground = totalPixels - weightBackground;
+        if (weightForeground === 0) {
+            break;
+        }
+        sumBackground += level * histogram[level];
+        let meanBackground = sumBackground / weightBackground;
+        let meanForeground = (sum - sumBackground) / weightForeground;
+        let variance = weightBackground * weightForeground * (meanBackground - meanForeground) * (meanBackground - meanForeground);
+        if (variance > bestVariance) {
+            bestVariance = variance;
+            threshold = level;
+        }
+    }
+    return threshold;
+}
+
 function binarizeCanvas(source, invert) {
     let canvas = document.createElement('canvas');
     canvas.width = source.width;
@@ -266,20 +297,21 @@ function binarizeCanvas(source, invert) {
     ctx.drawImage(source, 0, 0);
     let imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     let pixels = imageData.data;
-    let sum = 0;
+    let histogram = new Array(GRAY_LEVELS).fill(0);
+    let totalPixels = pixels.length / PIXEL_STRIDE;
     for (let index = 0; index < pixels.length; index += PIXEL_STRIDE) {
         let red = invert ? CHANNEL_MAX - pixels[index] : pixels[index];
         let green = invert ? CHANNEL_MAX - pixels[index + 1] : pixels[index + 1];
         let blue = invert ? CHANNEL_MAX - pixels[index + 2] : pixels[index + 2];
-        pixels[index] = red;
-        pixels[index + 1] = green;
-        pixels[index + 2] = blue;
-        sum += LUMA_R * red + LUMA_G * green + LUMA_B * blue;
+        let gray = Math.round(LUMA_R * red + LUMA_G * green + LUMA_B * blue);
+        pixels[index] = gray;
+        pixels[index + 1] = gray;
+        pixels[index + 2] = gray;
+        histogram[gray]++;
     }
-    let threshold = sum / (pixels.length / PIXEL_STRIDE);
+    let threshold = otsuThreshold(histogram, totalPixels);
     for (let index = 0; index < pixels.length; index += PIXEL_STRIDE) {
-        let gray = LUMA_R * pixels[index] + LUMA_G * pixels[index + 1] + LUMA_B * pixels[index + 2];
-        let shade = gray >= threshold ? CHANNEL_MAX : 0;
+        let shade = pixels[index] > threshold ? CHANNEL_MAX : 0;
         pixels[index] = shade;
         pixels[index + 1] = shade;
         pixels[index + 2] = shade;
@@ -330,6 +362,41 @@ function normalizeText(text) {
     return text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function levenshtein(a, b) {
+    if (a === b) return 0;
+    let prev = new Array(b.length + 1);
+    for (let j = 0; j <= b.length; j++) prev[j] = j;
+    for (let i = 1; i <= a.length; i++) {
+        let cur = [i];
+        for (let j = 1; j <= b.length; j++) {
+            cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        }
+        prev = cur;
+    }
+    return prev[b.length];
+}
+
+function wordMatches(word, ocrText, ocrWords, ocrCondensed) {
+    if (ocrText.includes(word)) {
+        return true;
+    }
+    let condensed = word.replace(/[^a-z0-9']/g, '');
+    if (condensed && ocrCondensed.includes(condensed)) {
+        return true;
+    }
+    // OCR misreads a single character (e.g. WORF -> WER/WORE)
+    if (word.length >= 4 && ocrWords.some(function (ocrWord) {
+        return levenshtein(ocrWord, word) <= 1;
+    })) {
+        return true;
+    }
+    // OCR merged two words and dropped the first character (e.g. LWAXANA TROI -> WAXANATROI)
+    if (word.length >= 5 && condensed && ocrCondensed.includes(condensed.slice(1))) {
+        return true;
+    }
+    return false;
+}
+
 function nameMatchScore(name, ocrText, ocrCondensed) {
     let nameWords = name.split(' ').filter(function (word) {
         return word.length >= MIN_WORD_LENGTH || word === '1' || word === '2';
@@ -337,9 +404,10 @@ function nameMatchScore(name, ocrText, ocrCondensed) {
     if (nameWords.length === 0) {
         return {ratio: 0, matched: 0};
     }
+    let ocrWords = ocrText.split(' ');
     let matched = 0;
     for (const word of nameWords) {
-        if (ocrText.includes(word) || ocrCondensed.includes(word.replace(/[^a-z0-9']/g, ''))) {
+        if (wordMatches(word, ocrText, ocrWords, ocrCondensed)) {
             matched++;
         }
     }
