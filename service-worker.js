@@ -1,5 +1,5 @@
 const APP_PREFIX = 'star-trek-missions-';
-const VERSION = '0.0.2';
+const VERSION = '0.0.4';
 const CACHE_NAME = APP_PREFIX + VERSION;
 const URLS = [
   '/',
@@ -17,9 +17,11 @@ const URLS = [
   'js/deck.js',
   'js/hand.js',
   'js/bootstrap.bundle.min.js',
-  'js/handlebars.min-v4.7.7.js',
+  'js/handlebars.min-v4.7.10.js',
   'js/jquery.i18n.properties.min.js',
-  'js/jquery-3.7.1.min.js',
+  'js/jquery-3.8.0.min.js',
+  'js/tesseract.min-v7.0.0.js',
+  'js/scanner.js',
   'i18n/Messages.properties',
   'sound/clear.mp3',
   'sound/click.mp3',
@@ -87,7 +89,7 @@ self.addEventListener('activate', function (e) {
       });
       cacheWhitelist.push(CACHE_NAME);
       return Promise.all(keyList.map(function (key, i) {
-        if (cacheWhitelist.indexOf(key) === -1) {
+        if (!cacheWhitelist.includes(key)) {
           console.log('deleting cache: ' + keyList[i]);
           return caches.delete(keyList[i]);
         }

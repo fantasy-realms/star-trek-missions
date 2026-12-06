@@ -12,14 +12,6 @@ $(document).ready(function() {
   assertScoreByCode('M21,G15,G16,G50+', 12, 'Space Confrontation');
 });
 
-function assertScoreByName(cardNames, expectedScore, message) {
-  hand.clear();
-  for (const cardName of cardNames) {
-    hand.addCard(deck.getCardByName(cardName));
-  }
-  assertScore(hand, expectedScore, message);
-}
-
 function assertScoreByCode(code, expectedScore, message) {
   hand.clear();
   hand.loadFromString(code);
