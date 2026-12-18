@@ -19,7 +19,7 @@ class Hand {
       return false;
     } else if (newCard.type.includes('mission') && this._missionCount() >= 2) {
       return false;
-    } else if (!newCard.type.includes('mission') && this._missionCount() == 0 && this.size() == this.limit() - 1) {
+    } else if (!newCard.type.includes('mission') && this._missionCount() === 0 && this.size() === this.limit() - 1) {
       return false;
     }
     return true;
@@ -45,16 +45,6 @@ class Hand {
       }
     }
     return false;
-  }
-
-  countCardName(cardName) {
-    let count = 0;
-    for (const card of this.nonBlankedCards()) {
-      if (card.name === cardName) {
-        count++;
-      }
-    }
-    return count;
   }
 
   containsId(cardId, allowBlanked) {
